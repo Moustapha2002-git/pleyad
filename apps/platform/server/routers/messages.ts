@@ -23,6 +23,8 @@ export const messagesRouter = router({
         userId: input.toUserId,
         type: "message",
         title: `New message from ${ctx.user.name ?? ctx.user.email ?? "someone"}`,
+        titleKey: "notifications.msg.messageTitle",
+        params: { name: ctx.user.name ?? ctx.user.email ?? "someone" },
         body: input.body.slice(0, 140),
       });
       return { success: true };

@@ -47,6 +47,7 @@ export const coachingRouter = router({
         userId: input.learnerUserId,
         type: "task",
         title: "New task assigned",
+        titleKey: "notifications.msg.taskTitle",
         body: input.title,
         linkTo: "/mentoring",
       });
@@ -100,6 +101,7 @@ export const coachingRouter = router({
         userId: input.learnerUserId,
         type: "feedback",
         title: "New feedback from your mentor",
+        titleKey: "notifications.msg.feedbackTitle",
         body: input.body.slice(0, 140),
         linkTo: "/mentoring",
       });

@@ -104,6 +104,7 @@ export const pathsRouter = router({
         userId: input.learnerUserId,
         type: "path_assigned",
         title: "New learning path assigned",
+        titleKey: "notifications.msg.pathAssignedTitle",
         body: path?.title ?? null,
         linkTo: `/paths/${input.collectionId}`,
       });

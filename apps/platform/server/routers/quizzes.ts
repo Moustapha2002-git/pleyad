@@ -56,6 +56,7 @@ export const quizzesRouter = router({
         userId: input.learnerUserId,
         type: "quiz",
         title: "New quiz to take",
+        titleKey: "notifications.msg.quizTitle",
         body: input.title,
         linkTo: "/mentoring",
       });

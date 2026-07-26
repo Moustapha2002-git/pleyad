@@ -14,8 +14,13 @@ export async function notify(
     organizationId: number;
     userId: number;
     type: NotificationType;
+    /** English fallback text (shown for legacy rows or when a key is missing). */
     title: string;
     body?: string | null;
+    /** i18n key (+ params) the client renders in the recipient's language. */
+    titleKey?: string | null;
+    bodyKey?: string | null;
+    params?: Record<string, string | number> | null;
     linkTo?: string | null;
   },
 ) {
@@ -26,6 +31,9 @@ export async function notify(
       type: input.type,
       title: input.title,
       body: input.body ?? null,
+      titleKey: input.titleKey ?? null,
+      bodyKey: input.bodyKey ?? null,
+      paramsJson: input.params ? JSON.stringify(input.params) : null,
       linkTo: input.linkTo ?? null,
     });
   } catch {

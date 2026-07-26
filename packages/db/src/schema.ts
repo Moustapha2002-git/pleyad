@@ -621,8 +621,16 @@ export const notifications = mysqlTable(
       .notNull()
       .references(() => users.id),
     type: mysqlEnum("type", NOTIFICATION_TYPES).notNull(),
+    // `title`/`body` hold English text and remain the fallback for older rows.
+    // New rows also carry a translation key (+ JSON params) so the client can
+    // render the notification in the recipient's chosen language. `body` still
+    // stores user-authored content (task/quiz/path titles, message text) which
+    // is data, not translated; `bodyKey` is only set for system-composed bodies.
     title: varchar("title", { length: 255 }).notNull(),
     body: varchar("body", { length: 512 }),
+    titleKey: varchar("title_key", { length: 64 }),
+    bodyKey: varchar("body_key", { length: 64 }),
+    paramsJson: text("params_json"), // JSON Record<string, string|number> for interpolation
     linkTo: varchar("link_to", { length: 255 }),
     readAt: timestamp("read_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),

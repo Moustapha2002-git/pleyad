@@ -43,7 +43,10 @@ export const sessionsRouter = router({
         userId: input.learnerUserId,
         type: "session",
         title: "Mentoring session scheduled",
+        titleKey: "notifications.msg.sessionScheduledTitle",
         body: `${input.title} · ${when.toLocaleString()}`,
+        bodyKey: "notifications.msg.sessionBody",
+        params: { title: input.title, at: when.toISOString() },
         linkTo: "/schedule",
       });
       return { id };
@@ -86,7 +89,10 @@ export const sessionsRouter = router({
         userId: otherUserId,
         type: "session",
         title: "Session rescheduled",
+        titleKey: "notifications.msg.sessionRescheduledTitle",
         body: `${session.title} · now ${when.toLocaleString()}`,
+        bodyKey: "notifications.msg.sessionRescheduledBody",
+        params: { title: session.title, at: when.toISOString() },
         linkTo: "/schedule",
       });
       return { ok: true };

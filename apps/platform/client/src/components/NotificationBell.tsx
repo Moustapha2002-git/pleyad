@@ -11,7 +11,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { useLocation } from "wouter";
 import { trpc } from "../lib/trpc";
-import { useT } from "../lib/i18n";
+import { dateLocale, useT } from "../lib/i18n";
 import { cn } from "./ui";
 
 const META = {
@@ -24,6 +24,38 @@ const META = {
 } satisfies Record<string, { icon: LucideIcon; tint: string }>;
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
+
+type NotificationRow = {
+  title: string;
+  body: string | null;
+  titleKey: string | null;
+  bodyKey: string | null;
+  paramsJson: string | null;
+};
+
+/**
+ * Resolve a notification's display text in the current language. New rows carry
+ * a translation key (+ JSON params); the raw `title`/`body` are the fallback for
+ * legacy rows or user-authored bodies. Any `at` param is an ISO timestamp we
+ * format in the recipient's locale (the server no longer bakes the date in).
+ */
+function renderNotification(n: NotificationRow, t: T) {
+  let params: Record<string, string | number> = {};
+  if (n.paramsJson) {
+    try {
+      params = JSON.parse(n.paramsJson);
+    } catch {
+      params = {};
+    }
+  }
+  if (typeof params.at === "string") {
+    params = { ...params, at: new Date(params.at).toLocaleString(dateLocale()) };
+  }
+  return {
+    title: n.titleKey ? t(n.titleKey, params) : n.title,
+    body: n.bodyKey ? t(n.bodyKey, params) : n.body,
+  };
+}
 
 const relativeTime = (d: string | Date, t: T) => {
   const s = Math.floor((Date.now() - new Date(d).getTime()) / 1000);
@@ -107,6 +139,7 @@ export function NotificationBell() {
                   const m = META[n.type] ?? META.message;
                   const Icon = m.icon;
                   const clickable = Boolean(n.linkTo);
+                  const text = renderNotification(n, t);
                   return (
                     <button
                       key={n.id}
@@ -130,9 +163,11 @@ export function NotificationBell() {
                         <Icon className="h-4 w-4" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-medium text-navy-900">{n.title}</span>
-                        {n.body && (
-                          <span className="mt-0.5 block truncate text-xs text-ink/55">{n.body}</span>
+                        <span className="block text-sm font-medium text-navy-900">{text.title}</span>
+                        {text.body && (
+                          <span className="mt-0.5 block truncate text-xs text-ink/55">
+                            {text.body}
+                          </span>
                         )}
                         <span className="mt-0.5 block text-[11px] text-ink/40">
                           {relativeTime(n.createdAt, t)}
