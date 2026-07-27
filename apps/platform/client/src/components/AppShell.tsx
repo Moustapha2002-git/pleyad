@@ -4,6 +4,7 @@ import { Link, useLocation } from "wouter";
 import {
   BarChart3,
   CalendarDays,
+  Compass,
   GraduationCap,
   LayoutDashboard,
   LogOut,
@@ -53,6 +54,7 @@ function useNavItems(): NavItem[] {
   const items: NavItem[] = [
     { to: "/", label: t("nav.dashboard"), short: t("nav.home"), icon: LayoutDashboard },
     { to: "/paths", label: t("nav.myLearning"), short: t("nav.learn"), icon: RouteIcon },
+    { to: "/discover", label: t("nav.discover"), short: t("nav.discover"), icon: Compass },
   ];
   if (inOrg) {
     items.push({ to: "/schedule", label: t("nav.schedule"), short: t("nav.agenda"), icon: CalendarDays });

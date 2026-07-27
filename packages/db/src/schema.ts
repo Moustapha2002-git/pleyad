@@ -239,10 +239,31 @@ export type InsertUserActivity = typeof userActivities.$inferInsert;
 // COLLECTIONS (personal playlists AND org learning paths — one structure)
 // ─────────────────────────────────────────────────────────────────────────
 
+// ─────────────────────────────────────────────────────────────────────────
+// CATALOG — the personal Pleyad space. A "course" is a PUBLISHED, CATEGORIZED
+// collection any learner can discover and enroll in (Alison-style experience on
+// Pleyad's curated-resource model — we don't host courses, we assemble them).
+// Categories power browse/discovery.
+// ─────────────────────────────────────────────────────────────────────────
+
+export const categories = mysqlTable("categories", {
+  id: int("id").autoincrement().primaryKey(),
+  publicId: publicId(),
+  name: varchar("name", { length: 120 }).notNull(),
+  slug: varchar("slug", { length: 120 }).notNull().unique(),
+  sortOrder: int("sort_order").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export type Category = typeof categories.$inferSelect;
+export type InsertCategory = typeof categories.$inferInsert;
+
 /**
  * An ordered set of resources owned by an organization. In a personal workspace
  * (org.type=personal) these are the user's playlists; in a team workspace they are
  * assignable learning paths. Same table, because a personal workspace is an org.
+ * When `published` is set, the collection also appears in the public catalog as a
+ * course (see the CATALOG section above).
  */
 export const collections = mysqlTable(
   "collections",
@@ -258,6 +279,11 @@ export const collections = mysqlTable(
     description: text("description"),
     goal: varchar("goal", { length: 255 }),
     coverUrl: text("cover_url"),
+    // ── Catalog fields (dormant for org paths/playlists; set when published as a course).
+    published: boolean("published").default(false).notNull(),
+    categoryId: int("category_id").references(() => categories.id),
+    level: mysqlEnum("level", ["beginner", "intermediate", "advanced"]),
+    estimatedMinutes: int("estimated_minutes"),
     status: mysqlEnum("status", ["active", "archived"]).default("active").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
@@ -298,6 +324,33 @@ export const collectionItems = mysqlTable(
 
 export type CollectionItem = typeof collectionItems.$inferSelect;
 export type InsertCollectionItem = typeof collectionItems.$inferInsert;
+
+/**
+ * A personal-space self-enrollment in a published catalog course. USER-scoped
+ * (not org-scoped) on purpose: catalog learning lives in the learner's personal
+ * Pleyad space, and progress is derived from `user_activities` like any other
+ * collection — so it stays private and works across workspaces by construction.
+ */
+export const enrollments = mysqlTable(
+  "enrollments",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    userId: int("user_id")
+      .notNull()
+      .references(() => users.id),
+    collectionId: int("collection_id")
+      .notNull()
+      .references(() => collections.id),
+    enrolledAt: timestamp("enrolled_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    userCollectionUnique: uniqueIndex("uq_enrollment").on(t.userId, t.collectionId),
+    userIdx: index("idx_enrollment_user").on(t.userId),
+  }),
+);
+
+export type Enrollment = typeof enrollments.$inferSelect;
+export type InsertEnrollment = typeof enrollments.$inferInsert;
 
 // ─────────────────────────────────────────────────────────────────────────
 // PROGRESSION — the three development dimensions (Savoir / Savoir-faire /

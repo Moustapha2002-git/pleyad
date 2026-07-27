@@ -5,6 +5,8 @@ import { Spinner } from "./components/ui";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
+import Discover from "./pages/Discover";
+import CoursePage from "./pages/CoursePage";
 import Paths from "./pages/Paths";
 import PathDetail from "./pages/PathDetail";
 import PlaylistDetail from "./pages/PlaylistDetail";
@@ -59,6 +61,14 @@ export default function App() {
         {/* Learner world */}
         {isLearner && <Route path="/" component={Dashboard} />}
         {isLearner && <Route path="/mentoring" component={Mentoring} />}
+
+        {/* Personal Pleyad space — the course catalog (any learner, cross-workspace) */}
+        {isLearner && <Route path="/discover" component={Discover} />}
+        {isLearner && (
+          <Route path="/courses/:publicId">
+            {(params) => <CoursePage publicId={params.publicId} />}
+          </Route>
+        )}
         {isLearner && (
           <Route path="/playlists/:id">
             {(params) => <PlaylistDetail id={Number(params.id)} />}

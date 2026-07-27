@@ -3,6 +3,7 @@ import { adminRouter } from "./admin";
 import { analyticsRouter } from "./analytics";
 import { authRouter } from "./auth";
 import { callsRouter } from "./calls";
+import { catalogRouter } from "./catalog";
 import { coachingRouter } from "./coaching";
 import { collectionsRouter } from "./collections";
 import { devRouter } from "./dev";
@@ -18,6 +19,7 @@ import { sessionsRouter } from "./sessions";
 
 export const appRouter = router({
   auth: authRouter,
+  catalog: catalogRouter,
   collections: collectionsRouter,
   paths: pathsRouter,
   playlists: playlistsRouter,
