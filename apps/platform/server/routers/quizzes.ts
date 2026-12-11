@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { db, notificationsRepo, quizzesRepo } from "@pleyad/db";
+import { assertCanCoach } from "../authz";
 import { router, tenantProcedure } from "../trpc";
 
 const CAN_COACH = ["mentor", "admin", "owner"];
@@ -18,8 +19,8 @@ export const quizzesRouter = router({
   /** Quizzes for a specific learner (mentor view). */
   forLearner: tenantProcedure
     .input(z.object({ learnerUserId: z.number() }))
-    .query(({ ctx, input }) => {
-      assertCoach(ctx.tenant.role);
+    .query(async ({ ctx, input }) => {
+      await assertCanCoach(ctx.tenant, input.learnerUserId);
       return quizzesRepo.getQuizzesForLearner(db, ctx.tenant.organizationId, input.learnerUserId);
     }),
 
@@ -37,7 +38,7 @@ export const quizzesRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      assertCoach(ctx.tenant.role);
+      await assertCanCoach(ctx.tenant, input.learnerUserId);
       // Guard: correctIndex must be within the question's options.
       for (const q of input.questions) {
         if (q.correctIndex >= q.options.length) {

@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { coachingRepo, db, notificationsRepo } from "@pleyad/db";
+import { assertCanCoach } from "../authz";
 import { router, tenantProcedure } from "../trpc";
 
 const CAN_COACH = ["mentor", "admin", "owner"];
@@ -13,8 +14,8 @@ export const coachingRouter = router({
   /** Tasks for a specific learner (mentor view). */
   tasksFor: tenantProcedure
     .input(z.object({ learnerUserId: z.number() }))
-    .query(({ ctx, input }) => {
-      assertCoach(ctx.tenant.role);
+    .query(async ({ ctx, input }) => {
+      await assertCanCoach(ctx.tenant, input.learnerUserId);
       return coachingRepo.getTasksForLearner(db, ctx.tenant.organizationId, input.learnerUserId);
     }),
 
@@ -33,7 +34,7 @@ export const coachingRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      assertCoach(ctx.tenant.role);
+      await assertCanCoach(ctx.tenant, input.learnerUserId);
       const id = await coachingRepo.createTask(db, {
         organizationId: ctx.tenant.organizationId,
         mentorUserId: ctx.tenant.userId,
@@ -77,8 +78,8 @@ export const coachingRouter = router({
   // ── Feedback ───────────────────────────────────────────────────────────
   feedbackFor: tenantProcedure
     .input(z.object({ learnerUserId: z.number() }))
-    .query(({ ctx, input }) => {
-      assertCoach(ctx.tenant.role);
+    .query(async ({ ctx, input }) => {
+      await assertCanCoach(ctx.tenant, input.learnerUserId);
       return coachingRepo.getFeedbackForLearner(db, ctx.tenant.organizationId, input.learnerUserId);
     }),
 
@@ -89,7 +90,7 @@ export const coachingRouter = router({
   addFeedback: tenantProcedure
     .input(z.object({ learnerUserId: z.number(), body: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      assertCoach(ctx.tenant.role);
+      await assertCanCoach(ctx.tenant, input.learnerUserId);
       const id = await coachingRepo.addFeedback(db, {
         organizationId: ctx.tenant.organizationId,
         mentorUserId: ctx.tenant.userId,

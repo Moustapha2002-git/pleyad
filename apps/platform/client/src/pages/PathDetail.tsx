@@ -37,6 +37,8 @@ export default function PathDetail({ id }: { id: number }) {
   const canAssign =
     me.data?.activeOrganization?.type === "team" &&
     (role === "mentor" || role === "admin" || role === "owner");
+  // Authoring mirrors the server rule: everyone except a plain team learner.
+  const canEditPath = !(me.data?.activeOrganization?.type === "team" && role === "member");
   const candidates = trpc.paths.candidates.useQuery(
     { collectionId: id },
     { enabled: canAssign },
@@ -174,41 +176,43 @@ export default function PathDetail({ id }: { id: number }) {
         )}
       </div>
 
-      <Card className="p-6">
-        <h2 className="mb-4 text-base font-semibold text-navy-900">{t("pathDetail.addSkillTitle")}</h2>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (title.trim())
-              addItem.mutate({ pathId: id, title: title.trim(), platform, url: url || undefined });
-          }}
-          className="space-y-3"
-        >
-          <TextInput
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder={t("pathDetail.stepTitlePlaceholder")}
-          />
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Select value={platform} onChange={(e) => setPlatform(e.target.value as Platform)}>
-              {PLATFORMS.map((pl) => (
-                <option key={pl} value={pl}>
-                  {pl}
-                </option>
-              ))}
-            </Select>
+      {canEditPath && (
+        <Card className="p-6">
+          <h2 className="mb-4 text-base font-semibold text-navy-900">{t("pathDetail.addSkillTitle")}</h2>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (title.trim())
+                addItem.mutate({ pathId: id, title: title.trim(), platform, url: url || undefined });
+            }}
+            className="space-y-3"
+          >
             <TextInput
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder={t("pathDetail.urlPlaceholder")}
-              className="flex-1"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={t("pathDetail.stepTitlePlaceholder")}
             />
-          </div>
-          <Button type="submit" icon={Plus} disabled={addItem.isPending}>
-            {t("pathDetail.addStep")}
-          </Button>
-        </form>
-      </Card>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Select value={platform} onChange={(e) => setPlatform(e.target.value as Platform)}>
+                {PLATFORMS.map((pl) => (
+                  <option key={pl} value={pl}>
+                    {pl}
+                  </option>
+                ))}
+              </Select>
+              <TextInput
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder={t("pathDetail.urlPlaceholder")}
+                className="flex-1"
+              />
+            </div>
+            <Button type="submit" icon={Plus} disabled={addItem.isPending}>
+              {t("pathDetail.addStep")}
+            </Button>
+          </form>
+        </Card>
+      )}
 
       {/* Cohort assignment — one path, many learners */}
       {canAssign && (candidates.data?.length ?? 0) > 0 && (

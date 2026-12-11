@@ -52,6 +52,11 @@ export async function getMembership(db: DB, userId: number, organizationId: numb
   return rows[0] ?? null;
 }
 
+export async function getOrganizationById(db: DB, id: number) {
+  const rows = await db.select().from(organizations).where(eq(organizations.id, id));
+  return rows[0] ?? null;
+}
+
 export async function getOrganizationBySlug(db: DB, slug: string) {
   const rows = await db.select().from(organizations).where(eq(organizations.slug, slug));
   return rows[0] ?? null;
