@@ -462,11 +462,24 @@ export async function getAssignedPaths(db: DB, organizationId: number, learnerUs
   const collectionIds = assigns.map((a) => a.collectionId);
   const dueByCollection = new Map(assigns.map((a) => [a.collectionId, a.dueAt]));
 
-  const paths = await db.select().from(collections).where(inArray(collections.id, collectionIds));
+  // Scope to the workspace: an assignment row must never surface a collection that
+  // belongs to another organization (defence in depth on top of the write-side check).
+  const paths = await db
+    .select()
+    .from(collections)
+    .where(
+      and(
+        inArray(collections.id, collectionIds),
+        eq(collections.organizationId, organizationId),
+        eq(collections.kind, "path"),
+      ),
+    );
+  if (paths.length === 0) return [];
+  const scopedIds = paths.map((p) => p.id);
   const dims = await db
     .select()
     .from(collectionDimensions)
-    .where(inArray(collectionDimensions.collectionId, collectionIds));
+    .where(inArray(collectionDimensions.collectionId, scopedIds));
   const items = await db
     .select({
       collectionId: collectionItems.collectionId,
@@ -478,7 +491,7 @@ export async function getAssignedPaths(db: DB, organizationId: number, learnerUs
     })
     .from(collectionItems)
     .innerJoin(learningResources, eq(collectionItems.resourceId, learningResources.id))
-    .where(inArray(collectionItems.collectionId, collectionIds));
+    .where(inArray(collectionItems.collectionId, scopedIds));
   const resourceIds = items.map((i) => i.resourceId);
   const acts = resourceIds.length
     ? await db

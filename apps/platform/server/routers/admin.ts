@@ -12,12 +12,30 @@ import {
   usersRepo,
 } from "@pleyad/db";
 import { hashPassword } from "../auth/password";
+import { assertEligibleMentor, assertMemberOf } from "../authz";
 import { adminProcedure, router } from "../trpc";
 
 const INACTIVE_DAYS = 7;
 const DAY_MS = 86_400_000;
 
 const ROLE = z.enum(["member", "mentor", "admin"]);
+
+/**
+ * Role changes made from the admin console may not touch the workspace owner (an
+ * admin must never be able to demote the owner) nor the acting admin themselves
+ * (prevents accidental self-lockout). Ownership transfer is a separate, future flow.
+ */
+function assertRoleChangeAllowed(
+  actingUserId: number,
+  target: { userId: number; role: string },
+) {
+  if (target.role === "owner") {
+    throw new TRPCError({ code: "FORBIDDEN", message: "The workspace owner's role can't be changed" });
+  }
+  if (target.userId === actingUserId) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "You can't change your own role" });
+  }
+}
 
 export const adminRouter = router({
   /** Members of the active workspace, each with their assigned mentor (if a learner). */
@@ -49,6 +67,15 @@ export const adminRouter = router({
           passwordHash: await hashPassword(tempPassword),
         });
       }
+      const existingMembership = await organizationsRepo.getMembership(
+        db,
+        user.id,
+        ctx.tenant.organizationId,
+      );
+      if (existingMembership) {
+        // Re-adding an existing member updates their role — same guard as setRole.
+        assertRoleChangeAllowed(ctx.tenant.userId, existingMembership);
+      }
       await organizationsRepo.joinOrganization(db, user.id, ctx.tenant.organizationId, input.role);
       await organizationsRepo.setMembershipRole(db, user.id, ctx.tenant.organizationId, input.role);
       return { userId: user.id, tempPassword };
@@ -57,6 +84,8 @@ export const adminRouter = router({
   setRole: adminProcedure
     .input(z.object({ userId: z.number(), role: ROLE }))
     .mutation(async ({ ctx, input }) => {
+      const target = await assertMemberOf(ctx.tenant.organizationId, input.userId);
+      assertRoleChangeAllowed(ctx.tenant.userId, target);
       await organizationsRepo.setMembershipRole(
         db,
         input.userId,
@@ -70,6 +99,8 @@ export const adminRouter = router({
   assignMentor: adminProcedure
     .input(z.object({ learnerUserId: z.number(), mentorUserId: z.number() }))
     .mutation(async ({ ctx, input }) => {
+      await assertMemberOf(ctx.tenant.organizationId, input.learnerUserId);
+      await assertEligibleMentor(ctx.tenant.organizationId, input.mentorUserId);
       const current = await mentorshipRepo.getMentorsForLearner(
         db,
         ctx.tenant.organizationId,
@@ -373,6 +404,10 @@ export const adminRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      // Validate the optional mentor once, before creating any accounts.
+      if (input.mentorUserId) {
+        await assertEligibleMentor(ctx.tenant.organizationId, input.mentorUserId);
+      }
       const results: {
         email: string;
         name: string;

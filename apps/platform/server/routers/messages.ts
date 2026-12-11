@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { db, messagesRepo, notificationsRepo } from "@pleyad/db";
+import { assertMemberOf } from "../authz";
 import { router, tenantProcedure } from "../trpc";
 
 export const messagesRouter = router({
@@ -12,6 +13,8 @@ export const messagesRouter = router({
   send: tenantProcedure
     .input(z.object({ toUserId: z.number(), body: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
+      // Messages stay inside the workspace: the recipient must be a member of it.
+      await assertMemberOf(ctx.tenant.organizationId, input.toUserId);
       await messagesRepo.sendMessage(db, {
         organizationId: ctx.tenant.organizationId,
         senderUserId: ctx.tenant.userId,

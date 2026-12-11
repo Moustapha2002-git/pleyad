@@ -328,6 +328,8 @@ export default function Admin() {
                   ) : (
                     <Select
                       value={m.role}
+                      // The server refuses self role changes (no accidental lockout).
+                      disabled={m.userId === me.data?.id}
                       onChange={(e) =>
                         setMemberRole.mutate({ userId: m.userId, role: e.target.value as Role })
                       }

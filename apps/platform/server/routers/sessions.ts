@@ -1,9 +1,8 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { db, notificationsRepo, sessionsRepo } from "@pleyad/db";
+import { assertCanCoach } from "../authz";
 import { router, tenantProcedure } from "../trpc";
-
-const CAN_SCHEDULE = ["mentor", "admin", "owner"];
 
 export const sessionsRouter = router({
   /** Upcoming scheduled sessions for the current user (mentor or learner). */
@@ -22,9 +21,8 @@ export const sessionsRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      if (!CAN_SCHEDULE.includes(ctx.tenant.role)) {
-        throw new TRPCError({ code: "FORBIDDEN", message: "Only mentors can schedule sessions" });
-      }
+      // Mentors schedule with their own learners; admins with any member.
+      await assertCanCoach(ctx.tenant, input.learnerUserId);
       const when = new Date(input.scheduledAt);
       if (Number.isNaN(when.getTime())) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid date/time" });

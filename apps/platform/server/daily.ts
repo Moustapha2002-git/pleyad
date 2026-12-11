@@ -48,7 +48,10 @@ export async function createMeetingToken(room: string, userName: string) {
       properties: {
         room_name: room,
         user_name: userName,
-        is_owner: true, // 1:1 — both may fully control; no lobby wait
+        // Participant, not room owner: a valid token already admits the user to
+        // the private room without knocking; owner rights (eject, room control)
+        // aren't needed for a 1:1 call and would widen what a leaked token can do.
+        is_owner: false,
         // No exp on the token: the room itself expires, and omitting exp avoids
         // clock-skew rejections between our host and Daily's servers.
       },
