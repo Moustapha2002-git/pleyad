@@ -18,7 +18,7 @@
 import "dotenv/config";
 import { randomBytes, scrypt } from "node:crypto";
 import { promisify } from "node:util";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "./client";
 import {
   coachingRepo,
@@ -268,6 +268,25 @@ async function joinAs(userId: number, orgId: number, role: "admin" | "mentor" | 
     .where(and(eq(memberships.userId, userId), eq(memberships.organizationId, orgId)));
 }
 
+/**
+ * The app shows "last active" as the newest lastActivityAt among a learner's
+ * path items, so move that newest activity to the intended last-seen date.
+ */
+async function setLastActive(learnerId: number, resourceIds: number[], at: Date) {
+  if (resourceIds.length === 0) return;
+  const [latest] = await db
+    .select()
+    .from(userActivities)
+    .where(and(eq(userActivities.userId, learnerId), inArray(userActivities.resourceId, resourceIds)))
+    .orderBy(desc(userActivities.lastActivityAt))
+    .limit(1);
+  if (!latest) return;
+  await db
+    .update(userActivities)
+    .set({ lastActivityAt: at, completedAt: latest.completedAt ? at : null })
+    .where(eq(userActivities.id, latest.id));
+}
+
 async function ensureOrg(slug: string | null) {
   if (slug) {
     const org = await organizationsRepo.getOrganizationBySlug(db, slug);
@@ -442,6 +461,11 @@ async function seedHistory(
       }
       step++;
     }
+    await setLastActive(
+      learner.id,
+      (Object.keys(l.paths) as PathKey[]).flatMap((pk) => resourceIds[pk]),
+      daysAgo(l.lastSeen, 19),
+    );
 
     // Mentoring sessions: one completed in the past, one upcoming.
     const pastId = await sessionsRepo.scheduleSession(db, {
